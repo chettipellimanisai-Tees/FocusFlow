@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "247480217325",
+    "project_id": "focusflow-8b7e7",
+    "storage_bucket": "focusflow-8b7e7.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:247480217325:android:ed48d38e6076773edfa6e4",
+        "android_client_info": {
+          "package_name": "com.example.focusflow"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCktFQzq5Dhf9onfh9YWiWWmJf32T_yUbc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
