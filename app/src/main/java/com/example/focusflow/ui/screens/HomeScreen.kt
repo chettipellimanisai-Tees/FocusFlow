@@ -14,8 +14,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 
 import com.example.focusflow.model.FocusTask
+import com.example.focusflow.viewmodel.TaskViewModel
 import com.example.focusflow.ui.components.TaskItem
 import com.example.focusflow.ui.components.TaskStatCard
 import com.example.focusflow.ui.dialogs.TaskDetailsDialog
@@ -30,38 +32,57 @@ private val PrimaryPurple = Color(0xFF4F46E5)
 private val BackgroundColor = Color(0xFFF8F9FF)
 private val DarkText = Color(0xFF1F2937)
 
-// HOME DASHBOARD
+// HOME SCREEN - FIRESTORE CONNECTED
 @Composable
 fun HomeScreen(
-    onLogout: () -> Unit
+    onLogout: () -> Unit,
+    taskViewModel: TaskViewModel = viewModel()
 ) {
 
-    // Temporary task data
-    // Firestore integration will be added later
-    val tasks = remember {
-        mutableStateListOf(
-            FocusTask(
-                1L,
-                "Complete Kotlin assignment",
-                "Study"
-            ),
-            FocusTask(
-                2L,
-                "Prepare project presentation",
-                "Work"
-            ),
-            FocusTask(
-                3L,
-                "Read for 30 minutes",
-                "Personal"
-            ),
-            FocusTask(
-                4L,
-                "Review Android concepts",
-                "Study"
-            )
-        )
+    LaunchedEffect(taskViewModel) {
+        taskViewModel.startListening()
     }
+
+    HomeDashboardContent(
+        tasks = taskViewModel.tasks,
+        isLoading = taskViewModel.isLoading,
+        errorMessage = taskViewModel.errorMessage,
+
+        onClearError = {
+            taskViewModel.clearError()
+        },
+
+        onAddTask = { title, category ->
+            taskViewModel.addTask(title, category)
+        },
+
+        onUpdateTask = { updatedTask ->
+            taskViewModel.updateTask(updatedTask)
+        },
+
+        onDeleteTask = { taskId ->
+            taskViewModel.deleteTask(taskId)
+        },
+
+        onLogout = {
+            taskViewModel.stopListening()
+            onLogout()
+        }
+    )
+}
+
+// HOME DASHBOARD UI
+@Composable
+private fun HomeDashboardContent(
+    tasks: List<FocusTask>,
+    isLoading: Boolean,
+    errorMessage: String?,
+    onClearError: () -> Unit,
+    onAddTask: (String, String) -> Unit,
+    onUpdateTask: (FocusTask) -> Unit,
+    onDeleteTask: (String) -> Unit,
+    onLogout: () -> Unit
+) {
 
     // Dialog states
     var showAddDialog by remember {
@@ -69,18 +90,18 @@ fun HomeScreen(
     }
 
     var selectedTaskId by remember {
-        mutableStateOf<Long?>(null)
+        mutableStateOf<String?>(null)
     }
 
     var editingTaskId by remember {
-        mutableStateOf<Long?>(null)
+        mutableStateOf<String?>(null)
     }
 
     var deletingTaskId by remember {
-        mutableStateOf<Long?>(null)
+        mutableStateOf<String?>(null)
     }
 
-    // Filter state
+    // Task filter
     var selectedFilter by remember {
         mutableStateOf("All")
     }
@@ -111,29 +132,17 @@ fun HomeScreen(
         ).format(Date())
     }
 
-    // Update an existing task
-    fun updateTask(updatedTask: FocusTask) {
-
-        val index = tasks.indexOfFirst {
-            it.id == updatedTask.id
-        }
-
-        if (index != -1) {
-            tasks[index] = updatedTask
-        }
-    }
-
-    // MAIN UI
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         containerColor = BackgroundColor,
 
-        // Add Task button
         floatingActionButton = {
+
             ExtendedFloatingActionButton(
                 onClick = {
                     showAddDialog = true
                 },
+
                 containerColor = PrimaryPurple,
                 contentColor = Color.White,
 
@@ -150,6 +159,7 @@ fun HomeScreen(
                 }
             )
         }
+
     ) { innerPadding ->
 
         LazyColumn(
@@ -167,8 +177,9 @@ fun HomeScreen(
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
 
-            // HEADER WITH LOGOUT
+            // HEADER
             item {
+
                 Column {
 
                     Row(
@@ -185,22 +196,18 @@ fun HomeScreen(
                             modifier = Modifier.weight(1f)
                         )
 
-                        // Logout button
                         TextButton(
                             onClick = onLogout
                         ) {
                             Text(
                                 text = "Logout",
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = PrimaryPurple
+                                color = PrimaryPurple,
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                     }
 
-                    Spacer(
-                        modifier = Modifier.height(6.dp)
-                    )
+                    Spacer(Modifier.height(6.dp))
 
                     Text(
                         text = "FocusFlow",
@@ -209,9 +216,7 @@ fun HomeScreen(
                         color = PrimaryPurple
                     )
 
-                    Spacer(
-                        modifier = Modifier.height(6.dp)
-                    )
+                    Spacer(Modifier.height(6.dp))
 
                     Text(
                         text = today,
@@ -221,8 +226,41 @@ fun HomeScreen(
                 }
             }
 
+            // FIRESTORE ERROR MESSAGE
+            if (errorMessage != null) {
+
+                item {
+
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(
+                            containerColor = Color(0xFFFFEBEE)
+                        )
+                    ) {
+
+                        Column(
+                            modifier = Modifier.padding(16.dp)
+                        ) {
+
+                            Text(
+                                text = errorMessage,
+                                color = Color(0xFFB71C1C),
+                                fontSize = 13.sp
+                            )
+
+                            TextButton(
+                                onClick = onClearError
+                            ) {
+                                Text("Dismiss")
+                            }
+                        }
+                    }
+                }
+            }
+
             // PROGRESS CARD
             item {
+
                 Card(
                     modifier = Modifier.fillMaxWidth(),
 
@@ -238,27 +276,21 @@ fun HomeScreen(
                     ) {
 
                         Text(
-                            text = "Today's Progress",
+                            text = "Task Progress",
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
                         )
 
-                        Spacer(
-                            modifier = Modifier.height(8.dp)
-                        )
+                        Spacer(Modifier.height(8.dp))
 
                         Text(
                             text = "$completedTasks of $totalTasks tasks completed",
                             fontSize = 14.sp,
-                            color = Color.White.copy(
-                                alpha = 0.85f
-                            )
+                            color = Color.White.copy(alpha = 0.85f)
                         )
 
-                        Spacer(
-                            modifier = Modifier.height(16.dp)
-                        )
+                        Spacer(Modifier.height(16.dp))
 
                         LinearProgressIndicator(
                             progress = {
@@ -286,9 +318,9 @@ fun HomeScreen(
 
             // TASK COUNTERS
             item {
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-
                     horizontalArrangement =
                         Arrangement.spacedBy(10.dp)
                 ) {
@@ -316,8 +348,9 @@ fun HomeScreen(
                 }
             }
 
-            // TASK SECTION TITLE
+            // MY TASKS
             item {
+
                 Text(
                     text = "My Tasks",
                     fontSize = 22.sp,
@@ -328,9 +361,9 @@ fun HomeScreen(
 
             // TASK FILTERS
             item {
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-
                     horizontalArrangement =
                         Arrangement.spacedBy(8.dp)
                 ) {
@@ -364,20 +397,42 @@ fun HomeScreen(
                 }
             }
 
-            // TASK LIST
-            if (filteredTasks.isEmpty()) {
+            // LOADING OR TASK LIST
+            if (isLoading) {
 
                 item {
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(30.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+
+                        CircularProgressIndicator(
+                            color = PrimaryPurple
+                        )
+                    }
+                }
+
+            } else if (filteredTasks.isEmpty()) {
+
+                item {
+
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-
                         colors = CardDefaults.cardColors(
                             containerColor = Color.White
                         )
                     ) {
 
                         Text(
-                            text = "No tasks to display.",
+                            text = if (selectedFilter == "All") {
+                                "No tasks yet. Tap Add Task to begin."
+                            } else {
+                                "No $selectedFilter tasks found."
+                            },
+
                             modifier = Modifier.padding(24.dp),
                             color = Color.Gray
                         )
@@ -396,7 +451,7 @@ fun HomeScreen(
 
                         onCheckedChange = { checked ->
 
-                            updateTask(
+                            onUpdateTask(
                                 task.copy(
                                     isCompleted = checked
                                 )
@@ -424,16 +479,7 @@ fun HomeScreen(
 
             onSave = { title, category ->
 
-                val nextId =
-                    (tasks.maxOfOrNull { it.id } ?: 0L) + 1L
-
-                tasks.add(
-                    FocusTask(
-                        id = nextId,
-                        title = title,
-                        category = category
-                    )
-                )
+                onAddTask(title, category)
 
                 selectedFilter = "All"
                 showAddDialog = false
@@ -467,10 +513,9 @@ fun HomeScreen(
 
             onToggleComplete = {
 
-                updateTask(
+                onUpdateTask(
                     selectedTask.copy(
-                        isCompleted =
-                            !selectedTask.isCompleted
+                        isCompleted = !selectedTask.isCompleted
                     )
                 )
 
@@ -495,7 +540,7 @@ fun HomeScreen(
 
             onSave = { title, category ->
 
-                updateTask(
+                onUpdateTask(
                     editingTask.copy(
                         title = title,
                         category = category
@@ -507,7 +552,7 @@ fun HomeScreen(
         )
     }
 
-    // DELETE TASK DIALOG
+    // DELETE CONFIRMATION DIALOG
     val deletingTask = tasks.firstOrNull {
         it.id == deletingTaskId
     }
@@ -536,10 +581,7 @@ fun HomeScreen(
                 TextButton(
                     onClick = {
 
-                        tasks.removeAll {
-                            it.id == deletingTask.id
-                        }
-
+                        onDeleteTask(deletingTask.id)
                         deletingTaskId = null
                     }
                 ) {
@@ -564,7 +606,7 @@ fun HomeScreen(
     }
 }
 
-// HOME SCREEN PREVIEW
+// PREVIEW - DOES NOT CONNECT TO FIREBASE
 @Preview(
     name = "FocusFlow Home Screen",
     showBackground = true,
@@ -573,8 +615,35 @@ fun HomeScreen(
 @Composable
 fun HomeScreenPreview() {
 
+    val previewTasks = listOf(
+        FocusTask(
+            id = "preview-1",
+            title = "Complete Kotlin assignment",
+            category = "Study"
+        ),
+        FocusTask(
+            id = "preview-2",
+            title = "Prepare presentation",
+            category = "Work"
+        ),
+        FocusTask(
+            id = "preview-3",
+            title = "Read for 30 minutes",
+            category = "Personal",
+            isCompleted = true
+        )
+    )
+
     FocusFlowTheme {
-        HomeScreen(
+
+        HomeDashboardContent(
+            tasks = previewTasks,
+            isLoading = false,
+            errorMessage = null,
+            onClearError = {},
+            onAddTask = { _, _ -> },
+            onUpdateTask = {},
+            onDeleteTask = {},
             onLogout = {}
         )
     }

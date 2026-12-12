@@ -40,7 +40,7 @@ private val taskCategories = listOf(
 fun CategoriesScreen(
     tasks: List<FocusTask>,
     onTaskUpdate: (FocusTask) -> Unit,
-    onTaskDelete: (Long) -> Unit,
+    onTaskDelete: (String) -> Unit,
     onBack: (() -> Unit)? = null
 ) {
 
@@ -49,15 +49,15 @@ fun CategoriesScreen(
     }
 
     var selectedTaskId by remember {
-        mutableStateOf<Long?>(null)
+        mutableStateOf<String?>(null)
     }
 
     var editingTaskId by remember {
-        mutableStateOf<Long?>(null)
+        mutableStateOf<String?>(null)
     }
 
     var deletingTaskId by remember {
-        mutableStateOf<Long?>(null)
+        mutableStateOf<String?>(null)
     }
 
     val filteredTasks = tasks.filter { task ->

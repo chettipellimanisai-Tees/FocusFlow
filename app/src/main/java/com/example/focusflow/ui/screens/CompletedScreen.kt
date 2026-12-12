@@ -33,21 +33,21 @@ private val DarkText = Color(0xFF1F2937)
 fun CompletedScreen(
     tasks: List<FocusTask>,
     onTaskUpdate: (FocusTask) -> Unit,
-    onTaskDelete: (Long) -> Unit,
+    onTaskDelete: (String) -> Unit,
     onBack: (() -> Unit)? = null
 ) {
 
     // Dialog states
     var selectedTaskId by remember {
-        mutableStateOf<Long?>(null)
+        mutableStateOf<String?>(null)
     }
 
     var editingTaskId by remember {
-        mutableStateOf<Long?>(null)
+        mutableStateOf<String?>(null)
     }
 
     var deletingTaskId by remember {
-        mutableStateOf<Long?>(null)
+        mutableStateOf<String?>(null)
     }
 
     // Only completed tasks
