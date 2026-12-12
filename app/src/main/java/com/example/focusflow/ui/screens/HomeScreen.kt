@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -14,7 +15,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-// Import our separate files
 import com.example.focusflow.model.FocusTask
 import com.example.focusflow.ui.components.TaskItem
 import com.example.focusflow.ui.components.TaskStatCard
@@ -32,28 +32,31 @@ private val DarkText = Color(0xFF1F2937)
 
 // HOME DASHBOARD
 @Composable
-fun HomeScreen() {
+fun HomeScreen(
+    onLogout: () -> Unit
+) {
 
     // Temporary task data
+    // Firestore integration will be added later
     val tasks = remember {
         mutableStateListOf(
             FocusTask(
-                1,
+                1L,
                 "Complete Kotlin assignment",
                 "Study"
             ),
             FocusTask(
-                2,
+                2L,
                 "Prepare project presentation",
                 "Work"
             ),
             FocusTask(
-                3,
+                3L,
                 "Read for 30 minutes",
                 "Personal"
             ),
             FocusTask(
-                4,
+                4L,
                 "Review Android concepts",
                 "Study"
             )
@@ -93,7 +96,6 @@ fun HomeScreen() {
 
     // Filter tasks
     val filteredTasks = tasks.filter { task ->
-
         when (selectedFilter) {
             "Pending" -> !task.isCompleted
             "Completed" -> task.isCompleted
@@ -109,7 +111,7 @@ fun HomeScreen() {
         ).format(Date())
     }
 
-    // Update task function
+    // Update an existing task
     fun updateTask(updatedTask: FocusTask) {
 
         val index = tasks.indexOfFirst {
@@ -126,7 +128,7 @@ fun HomeScreen() {
         modifier = Modifier.fillMaxSize(),
         containerColor = BackgroundColor,
 
-        // Add Task Button
+        // Add Task button
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = {
@@ -148,7 +150,6 @@ fun HomeScreen() {
                 }
             )
         }
-
     ) { innerPadding ->
 
         LazyColumn(
@@ -166,15 +167,36 @@ fun HomeScreen() {
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
 
-            // HEADER
+            // HEADER WITH LOGOUT
             item {
                 Column {
 
-                    Text(
-                        text = "Hello, Welcome!",
-                        fontSize = 16.sp,
-                        color = Color.Gray
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement =
+                            Arrangement.SpaceBetween
+                    ) {
+
+                        Text(
+                            text = "Hello, Welcome!",
+                            fontSize = 16.sp,
+                            color = Color.Gray,
+                            modifier = Modifier.weight(1f)
+                        )
+
+                        // Logout button
+                        TextButton(
+                            onClick = onLogout
+                        ) {
+                            Text(
+                                text = "Logout",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = PrimaryPurple
+                            )
+                        }
+                    }
 
                     Spacer(
                         modifier = Modifier.height(6.dp)
@@ -203,6 +225,7 @@ fun HomeScreen() {
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
+
                     shape = RoundedCornerShape(20.dp),
 
                     colors = CardDefaults.cardColors(
@@ -543,6 +566,7 @@ fun HomeScreen() {
 
 // HOME SCREEN PREVIEW
 @Preview(
+    name = "FocusFlow Home Screen",
     showBackground = true,
     showSystemUi = true
 )
@@ -550,6 +574,8 @@ fun HomeScreen() {
 fun HomeScreenPreview() {
 
     FocusFlowTheme {
-        HomeScreen()
+        HomeScreen(
+            onLogout = {}
+        )
     }
 }
