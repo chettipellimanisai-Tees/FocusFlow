@@ -20,6 +20,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+
 import com.example.focusflow.ui.theme.FocusFlowTheme
 import com.google.firebase.auth.FirebaseAuth
 
@@ -31,17 +32,21 @@ fun LoginScreen(
     onLoginSuccess: () -> Unit,
     onNavigateSignUp: () -> Unit
 ) {
+
+    // Prevent Firebase initialization in Preview
     val isPreview = LocalInspectionMode.current
 
     val auth = remember(isPreview) {
-        if (isPreview) null else FirebaseAuth.getInstance()
+        if (isPreview) null
+        else FirebaseAuth.getInstance()
     }
 
+    // User input
     var email by rememberSaveable {
         mutableStateOf("")
     }
 
-    var password by rememberSaveable {
+    var password by remember {
         mutableStateOf("")
     }
 
@@ -49,15 +54,7 @@ fun LoginScreen(
         mutableStateOf(false)
     }
 
-    var needsVerification by remember {
-        mutableStateOf(false)
-    }
-
     var errorMessage by remember {
-        mutableStateOf<String?>(null)
-    }
-
-    var infoMessage by remember {
         mutableStateOf<String?>(null)
     }
 
@@ -72,12 +69,14 @@ fun LoginScreen(
                 .verticalScroll(rememberScrollState())
                 .imePadding()
                 .padding(24.dp),
+
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
 
             Spacer(Modifier.height(25.dp))
 
+            // APP NAME
             Text(
                 text = "FocusFlow",
                 fontSize = 36.sp,
@@ -95,9 +94,11 @@ fun LoginScreen(
 
             Spacer(Modifier.height(35.dp))
 
+            // LOGIN CARD
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(22.dp),
+
                 colors = CardDefaults.cardColors(
                     containerColor = Color.White
                 )
@@ -122,44 +123,56 @@ fun LoginScreen(
                         color = Color.Gray
                     )
 
-                    // EMAIL
+                    // EMAIL FIELD
                     OutlinedTextField(
                         value = email,
+
                         onValueChange = {
                             email = it
                             errorMessage = null
                         },
+
                         label = {
                             Text("Email Address")
                         },
+
                         singleLine = true,
+
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Email
                         ),
+
                         modifier = Modifier.fillMaxWidth()
                     )
 
-                    // PASSWORD
+                    // PASSWORD FIELD
                     OutlinedTextField(
                         value = password,
+
                         onValueChange = {
                             password = it
                             errorMessage = null
                         },
+
                         label = {
                             Text("Password")
                         },
+
                         singleLine = true,
+
                         visualTransformation =
                             PasswordVisualTransformation(),
+
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Password
                         ),
+
                         modifier = Modifier.fillMaxWidth()
                     )
 
                     // ERROR MESSAGE
                     errorMessage?.let { message ->
+
                         Text(
                             text = message,
                             color = MaterialTheme.colorScheme.error,
@@ -167,40 +180,36 @@ fun LoginScreen(
                         )
                     }
 
-                    // INFORMATION MESSAGE
-                    infoMessage?.let { message ->
-                        Text(
-                            text = message,
-                            color = LoginPurple,
-                            fontSize = 13.sp
-                        )
-                    }
-
                     // LOGIN BUTTON
                     Button(
                         onClick = {
+
                             val cleanEmail = email.trim()
 
                             when {
+
                                 !Patterns.EMAIL_ADDRESS
                                     .matcher(cleanEmail)
                                     .matches() -> {
+
                                     errorMessage =
                                         "Enter a valid email address."
                                 }
 
                                 password.isBlank() -> {
+
                                     errorMessage =
                                         "Please enter your password."
                                 }
 
                                 else -> {
+
                                     val firebaseAuth = auth
 
                                     if (firebaseAuth != null) {
+
                                         isLoading = true
                                         errorMessage = null
-                                        infoMessage = null
 
                                         firebaseAuth
                                             .signInWithEmailAndPassword(
@@ -209,189 +218,60 @@ fun LoginScreen(
                                             )
                                             .addOnCompleteListener { result ->
 
-                                                if (!result.isSuccessful) {
-                                                    isLoading = false
+                                                isLoading = false
+
+                                                if (
+                                                    result.isSuccessful &&
+                                                    firebaseAuth.currentUser != null
+                                                ) {
+
+                                                    // Login successful
+                                                    // No email verification
+                                                    onLoginSuccess()
+
+                                                } else {
+
                                                     errorMessage =
                                                         "Login failed. Check your email and password."
-                                                } else {
-                                                    val user =
-                                                        firebaseAuth.currentUser
-
-                                                    if (user == null) {
-                                                        isLoading = false
-                                                        errorMessage =
-                                                            "Unable to load your account."
-                                                    } else {
-                                                        user.reload()
-                                                            .addOnCompleteListener { refresh ->
-
-                                                                isLoading = false
-
-                                                                if (
-                                                                    refresh.isSuccessful &&
-                                                                    firebaseAuth.currentUser
-                                                                        ?.isEmailVerified == true
-                                                                ) {
-                                                                    onLoginSuccess()
-                                                                } else {
-                                                                    needsVerification = true
-
-                                                                    infoMessage =
-                                                                        "Please verify your email before continuing."
-
-                                                                    if (!refresh.isSuccessful) {
-                                                                        errorMessage =
-                                                                            "Could not check verification status. Try again."
-                                                                    }
-                                                                }
-                                                            }
-                                                    }
                                                 }
                                             }
                                     }
                                 }
                             }
                         },
-                        enabled = !isLoading && !needsVerification,
+
+                        enabled = !isLoading,
+
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(52.dp),
+
                         colors = ButtonDefaults.buttonColors(
                             containerColor = LoginPurple
                         )
                     ) {
+
                         if (isLoading) {
+
                             CircularProgressIndicator(
                                 modifier = Modifier.size(22.dp),
                                 color = Color.White,
                                 strokeWidth = 2.dp
                             )
+
                         } else {
-                            Text("Login")
+
+                            Text(
+                                text = "Login",
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
                         }
-                    }
-
-                    // EMAIL VERIFICATION ACTIONS
-                    if (needsVerification) {
-
-                        Text(
-                            text = "Check your inbox for the verification link.",
-                            fontSize = 13.sp
-                        )
-
-                        Button(
-                            onClick = {
-                                val firebaseAuth = auth
-                                val user = firebaseAuth?.currentUser
-
-                                if (user != null) {
-                                    isLoading = true
-
-                                    user.reload()
-                                        .addOnCompleteListener { result ->
-                                            isLoading = false
-
-                                            if (
-                                                result.isSuccessful &&
-                                                firebaseAuth.currentUser
-                                                    ?.isEmailVerified == true
-                                            ) {
-                                                onLoginSuccess()
-                                            } else {
-                                                errorMessage =
-                                                    "Email not verified yet. Check your inbox."
-                                            }
-                                        }
-                                }
-                            },
-                            enabled = !isLoading,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("I've Verified My Email")
-                        }
-
-                        TextButton(
-                            onClick = {
-                                val user = auth?.currentUser
-
-                                if (user != null) {
-                                    isLoading = true
-
-                                    user.sendEmailVerification()
-                                        .addOnCompleteListener { result ->
-                                            isLoading = false
-
-                                            infoMessage =
-                                                if (result.isSuccessful) {
-                                                    "Verification email sent. Check your inbox."
-                                                } else {
-                                                    "Unable to resend email. Try again later."
-                                                }
-                                        }
-                                }
-                            },
-                            enabled = !isLoading
-                        ) {
-                            Text("Resend Verification Email")
-                        }
-
-                        TextButton(
-                            onClick = {
-                                auth?.signOut()
-                                needsVerification = false
-                                password = ""
-                                errorMessage = null
-                                infoMessage = null
-                            }
-                        ) {
-                            Text("Use Another Account")
-                        }
-                    }
-
-                    // FORGOT PASSWORD
-                    TextButton(
-                        onClick = {
-                            val cleanEmail = email.trim()
-
-                            if (
-                                !Patterns.EMAIL_ADDRESS
-                                    .matcher(cleanEmail)
-                                    .matches()
-                            ) {
-                                errorMessage =
-                                    "Enter your email address first."
-                            } else {
-                                val firebaseAuth = auth
-
-                                if (firebaseAuth != null) {
-                                    isLoading = true
-                                    errorMessage = null
-
-                                    firebaseAuth
-                                        .sendPasswordResetEmail(cleanEmail)
-                                        .addOnCompleteListener { result ->
-                                            isLoading = false
-
-                                            infoMessage =
-                                                if (result.isSuccessful) {
-                                                    "If this email is registered, a password reset email will arrive."
-                                                } else {
-                                                    "Unable to request a password reset. Please try again."
-                                                }
-                                        }
-                                }
-                            }
-                        },
-                        enabled = !isLoading,
-                        modifier = Modifier.align(
-                            Alignment.End
-                        )
-                    ) {
-                        Text("Forgot Password?")
                     }
 
                     HorizontalDivider()
 
+                    // SIGNUP OPTION
                     Text(
                         text = "Don't have an account?",
                         fontSize = 14.sp,
@@ -401,14 +281,17 @@ fun LoginScreen(
                     )
 
                     OutlinedButton(
-                        onClick = {
-                            auth?.signOut()
-                            onNavigateSignUp()
-                        },
+                        onClick = onNavigateSignUp,
+
                         modifier = Modifier.fillMaxWidth(),
+
                         enabled = !isLoading
                     ) {
-                        Text("Create New Account")
+
+                        Text(
+                            text = "Create New Account",
+                            color = LoginPurple
+                        )
                     }
                 }
             }
@@ -418,10 +301,17 @@ fun LoginScreen(
     }
 }
 
-@Preview(showBackground = true, showSystemUi = true)
+// LOGIN SCREEN PREVIEW
+@Preview(
+    name = "FocusFlow Login",
+    showBackground = true,
+    showSystemUi = true
+)
 @Composable
 fun LoginScreenPreview() {
+
     FocusFlowTheme {
+
         LoginScreen(
             onLoginSuccess = {},
             onNavigateSignUp = {}

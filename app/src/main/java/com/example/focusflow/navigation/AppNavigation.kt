@@ -1,8 +1,7 @@
 
 package com.example.focusflow.navigation
 
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.*
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -11,9 +10,12 @@ import com.example.focusflow.ui.screens.SplashScreen
 import com.example.focusflow.ui.screens.LoginScreen
 import com.example.focusflow.ui.screens.SignUpScreen
 import com.example.focusflow.ui.screens.HomeScreen
+
 import com.google.firebase.auth.FirebaseAuth
 
+// Navigation routes
 object AppRoutes {
+
     const val SPLASH = "splash"
     const val LOGIN = "login"
     const val SIGNUP = "signup"
@@ -24,121 +26,126 @@ object AppRoutes {
 fun AppNavigation() {
 
     val navController = rememberNavController()
-    val auth = FirebaseAuth.getInstance()
+
+    val auth = remember {
+        FirebaseAuth.getInstance()
+    }
 
     NavHost(
         navController = navController,
         startDestination = AppRoutes.SPLASH
     ) {
 
-        // SPLASH - CHECK LOGIN STATUS
+        // SPLASH SCREEN
         composable(AppRoutes.SPLASH) {
 
             SplashScreen(
                 onSplashFinished = {
 
+                    // Check whether user is signed in
                     val user = auth.currentUser
 
-                    if (user == null) {
-                        navController.navigate(AppRoutes.LOGIN) {
-                            popUpTo(AppRoutes.SPLASH) {
-                                inclusive = true
-                            }
-                        }
+                    val destination = if (user != null) {
+                        AppRoutes.HOME
                     } else {
-                        user.reload()
-                            .addOnCompleteListener { result ->
+                        AppRoutes.LOGIN
+                    }
 
-                                val verified =
-                                    result.isSuccessful &&
-                                            auth.currentUser
-                                                ?.isEmailVerified == true
+                    navController.navigate(destination) {
 
-                                if (!verified) {
-                                    auth.signOut()
-                                }
+                        popUpTo(AppRoutes.SPLASH) {
+                            inclusive = true
+                        }
 
-                                val destination =
-                                    if (verified) {
-                                        AppRoutes.HOME
-                                    } else {
-                                        AppRoutes.LOGIN
-                                    }
-
-                                navController.navigate(destination) {
-                                    popUpTo(AppRoutes.SPLASH) {
-                                        inclusive = true
-                                    }
-                                }
-                            }
+                        launchSingleTop = true
                     }
                 }
             )
         }
 
-        // LOGIN
+        // LOGIN SCREEN
         composable(AppRoutes.LOGIN) {
 
             LoginScreen(
+
                 onLoginSuccess = {
+
                     navController.navigate(AppRoutes.HOME) {
+
                         popUpTo(AppRoutes.LOGIN) {
                             inclusive = true
                         }
+
                         launchSingleTop = true
                     }
                 },
 
                 onNavigateSignUp = {
+
                     navController.navigate(AppRoutes.SIGNUP)
                 }
             )
         }
 
-        // SIGNUP
+        // SIGNUP SCREEN
         composable(AppRoutes.SIGNUP) {
 
             SignUpScreen(
+
                 onSignUpSuccess = {
-                    navController.navigate(AppRoutes.LOGIN) {
-                        popUpTo(AppRoutes.SIGNUP) {
+
+                    // Account created and signed in
+                    navController.navigate(AppRoutes.HOME) {
+
+                        popUpTo(AppRoutes.LOGIN) {
                             inclusive = true
                         }
+
                         launchSingleTop = true
                     }
                 },
 
                 onNavigateLogin = {
+
                     navController.popBackStack()
                 }
             )
         }
 
-        // HOME - AUTHENTICATED USERS ONLY
+        // HOME SCREEN
         composable(AppRoutes.HOME) {
 
-            val user = auth.currentUser
+            if (auth.currentUser == null) {
 
-            if (user == null || !user.isEmailVerified) {
-
+                // Prevent unauthenticated access
                 LaunchedEffect(Unit) {
+
                     navController.navigate(AppRoutes.LOGIN) {
+
                         popUpTo(AppRoutes.HOME) {
                             inclusive = true
                         }
+
+                        launchSingleTop = true
                     }
                 }
 
             } else {
 
                 HomeScreen(
+
                     onLogout = {
+
+                        // Sign out from Firebase
                         auth.signOut()
 
+                        // Return to Login
                         navController.navigate(AppRoutes.LOGIN) {
+
                             popUpTo(AppRoutes.HOME) {
                                 inclusive = true
                             }
+
                             launchSingleTop = true
                         }
                     }
